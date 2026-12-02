@@ -46,7 +46,7 @@ describe("searchLocations", () => {
 });
 
 describe("fetchWeather", () => {
-  it("CA2.1-CA2.4: solicita somente o clima atual", async () => {
+  it("CA2.1-CA2.4, CA5.1-CA5.3: retorna clima atual e previsão diária de 7 dias", async () => {
     const current = {
       temperature_2m: 24,
       apparent_temperature: 25,
@@ -54,21 +54,45 @@ describe("fetchWeather", () => {
       wind_speed_10m: 10,
       relative_humidity_2m: 62,
     };
+    const daily = {
+      time: [
+        "2026-12-02",
+        "2026-12-03",
+        "2026-12-04",
+        "2026-12-05",
+        "2026-12-06",
+        "2026-12-07",
+        "2026-12-08",
+      ],
+      temperature_2m_max: [28, 29, 30, 31, 32, 33, 34],
+      temperature_2m_min: [18, 19, 20, 21, 22, 23, 24],
+      weather_code: [0, 1, 2, 3, 45, 51, 61],
+    };
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(
-        new Response(JSON.stringify({ current }), { status: 200 }),
+        new Response(JSON.stringify({ current, daily }), { status: 200 }),
       );
 
     await expect(fetchWeather(location)).resolves.toEqual({
       location,
       current,
+      daily,
     });
 
     const url = new URL(fetchMock.mock.calls[0][0] as string);
     expect(url.hostname).toBe("api.open-meteo.com");
     expect(url.searchParams.get("current")).toContain("temperature_2m");
     expect(url.searchParams.get("timezone")).toBe("auto");
+    expect(url.searchParams.get("forecast_days")).toBe("7");
+    expect(url.searchParams.get("daily")).toBe(
+      "temperature_2m_max,temperature_2m_min,weather_code",
+    );
+    expect(daily.time).toHaveLength(7);
+    expect(new Set(daily.time)).toHaveProperty("size", 7);
+    expect(new Set(daily.temperature_2m_max)).toHaveProperty("size", 7);
+    expect(new Set(daily.temperature_2m_min)).toHaveProperty("size", 7);
+    expect(new Set(daily.weather_code)).toHaveProperty("size", 7);
   });
 
   it("CA2.6: informa o status quando a consulta do clima falha", async () => {
